@@ -1,0 +1,22 @@
+from rest_framework import serializers
+from apps.categories.serializers import CategorySerializer
+from .models import Book
+from apps.categories.models import Category
+
+class BookSerializer(serializers.ModelSerializer):
+    category = CategorySerializer(read_only = True)
+    category_id = serializers.PrimaryKeyRelatedField(
+        queryset = Category.objects.filter(is_active = True),
+        source = 'category' , 
+        write_only = True
+    )
+    class Meta :
+        model = Book
+        fields = '__all__'
+
+        extra_kwargs = {
+                    'id' : {'read_only' : True},
+                    'created_at' : {'read_only' : True},
+                    'updated_at' : {'read_only' : True},
+                    'is_active': {'read_only': True},
+                }
