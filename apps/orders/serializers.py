@@ -1,0 +1,54 @@
+from rest_framework import serializers
+from apps.books.serializers import BookSerializer
+from apps.books.models import Book
+from .models import OrderItem , Order
+from apps.accounts.serializers import AddressSerializer
+from apps.accounts.models import Address
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    book = BookSerializer(read_only = True)
+    book_id = serializers.PrimaryKeyRelatedField(
+        queryset = Book.objects.filter(is_active = True),
+        source = 'book' , 
+        write_only = True
+    )
+
+    class Meta : 
+        model = OrderItem
+        fields = '__all__'
+
+        extra_kwargs = {
+            'id' : {'read_only' : True} , 
+            'created_at' : {'read_only' : True} , 
+            'book_title' : {'read_only' : True} , 
+            'price_at_purchase' : {'read_only' : True} , 
+        }
+class OrderSerializer(serializers.ModelSerializer):
+    items = OrderItemSerializer(many = True , read_only = True)
+    address = AddressSerializer(read_only = True)
+    address_id = serializers.PrimaryKeyRelatedField(
+        queryset=Address.objects.all(),
+        source='address',
+        write_only=True
+    )
+    user = serializers.HiddenField(
+        default = serializers.CurrentUserDefault()
+    )
+
+    class Meta :
+        model = Order 
+        fields = '__all__'
+
+        extra_kwargs = {
+            'id' : {'read_only' : True} , 
+            'created_at' : {'read_only' : True} , 
+            'updated_at' : {'read_only' : True} , 
+            'order_number' : {'read_only' : True} , 
+            'status' : {'read_only' : True} , 
+            'subtotal': {'read_only': True},
+            'shipping_fee': {'read_only': True},
+            'discount': {'read_only': True},
+            'total_amount': {'read_only': True},
+        }
+        
+

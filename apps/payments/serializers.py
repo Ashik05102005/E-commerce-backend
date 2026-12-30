@@ -1,0 +1,18 @@
+from rest_framework import serializers
+from .models import Payment
+
+class PaymentSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Payment
+        fields = '__all__'
+
+        extra_kwargs = {
+            'id': {'read_only': True},
+            'order': {'read_only': True},
+            'created_at': {'read_only': True},
+            'updated_at': {'read_only': True},
+            'transaction_id': {'read_only': True},
+            'amount': {'read_only': True},
+            'status': {'read_only': True},
+        }
