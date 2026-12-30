@@ -22,7 +22,7 @@ class CartItemSerializer(serializers.ModelSerializer):
         }
 
 class CartSerializer(serializers.ModelSerializer):
-    items = CartItemSerializer(read_only = True , many = True)
+    items = CartItemSerializer(source='cart_items' , read_only = True , many = True)
     user = serializers.HiddenField(
     default=serializers.CurrentUserDefault()
     )
