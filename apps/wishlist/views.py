@@ -3,9 +3,10 @@ from .models import Wishlist, WishlistItem
 from .serializers import WishlistItemSerializer
 from rest_framework.permissions import IsAuthenticated
 
+
 # Create your views here.
 
-class WishlistItemViewSetAPI(ModelViewSet):
+class WishlistItemViewSet(ModelViewSet):
     serializer_class = WishlistItemSerializer
     permission_classes = [IsAuthenticated]
     def get_queryset(self):

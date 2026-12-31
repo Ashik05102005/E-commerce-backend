@@ -1,6 +1,6 @@
 from rest_framework.routers import DefaultRouter
-from .views import WishlistItemViewSetAPI
+from .views import WishlistItemViewSet
 
 router = DefaultRouter()
-router.register('',WishlistItemViewSetAPI , basename='wishlist')
+router.register('',WishlistItemViewSet , basename='wishlist')
 urlpatterns = router.urls
