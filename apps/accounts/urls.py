@@ -16,7 +16,8 @@ Including another URLconf
 """
 
 from django.urls import path
-from .views import RegisterAPIView , CustomTokenObtainPairView , LogoutAPIView
+from .views import (RegisterAPIView , CustomTokenObtainPairView , LogoutAPIView ,
+                    AddressDetailAPI , AddressListCreateAPI)
 from rest_framework_simplejwt.views import TokenRefreshView
 
 
@@ -24,5 +25,7 @@ urlpatterns = [
     path('register/' , RegisterAPIView.as_view() , name='register' ),
     path('token/',CustomTokenObtainPairView.as_view() , name='token_obtain_pair'),
     path('token/refresh/', TokenRefreshView.as_view() , name='token_refresh'),
-    path('logout/' , LogoutAPIView.as_view() , name='logout')
+    path('logout/' , LogoutAPIView.as_view() , name='logout'),
+    path('addresses/',AddressListCreateAPI.as_view() , name='address-list-create'),
+    path('addresses/<uuid:pk>/',AddressDetailAPI.as_view() , name='address-detail'),
 ]
