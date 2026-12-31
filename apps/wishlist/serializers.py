@@ -15,10 +15,11 @@ class WishlistItemSerializer(serializers.ModelSerializer):
         fields = '__all__'
         extra_kwargs = {
             'id' : {'read_only' : True} , 
+            'wishlist': {'read_only': True},
             'added_at' : {'read_only' : True}
         }
 class WishlistSerializer(serializers.ModelSerializer) :
-    items = WishlistItemSerializer(many = True , read_only = True)
+    items = WishlistItemSerializer(many = True , read_only = True ,  source='wishlist_items',)
     user = serializers.HiddenField(
         default = serializers.CurrentUserDefault()
     )
