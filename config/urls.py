@@ -22,5 +22,6 @@ urlpatterns = [
     path('api/auth/' , include('apps.accounts.urls') ) , 
     path('api/categories/' , include('apps.categories.urls')),
     path('api/books/' , include('apps.books.urls')) , 
+    path('api/cart/' , include('apps.cart.urls')),
 
 ]

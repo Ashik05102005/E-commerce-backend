@@ -23,6 +23,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
             'book_title' : {'read_only' : True} , 
             'price_at_purchase' : {'read_only' : True} , 
         }
+        
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many = True , read_only = True)
     address = AddressSerializer(read_only = True)
