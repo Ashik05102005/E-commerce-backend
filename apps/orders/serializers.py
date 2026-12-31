@@ -25,7 +25,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
         }
         
 class OrderSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(many = True , read_only = True)
+    items = OrderItemSerializer(many = True , read_only = True , source = 'order_items')
     address = AddressSerializer(read_only = True)
     address_id = serializers.PrimaryKeyRelatedField(
         queryset=Address.objects.all(),
@@ -51,5 +51,26 @@ class OrderSerializer(serializers.ModelSerializer):
             'discount': {'read_only': True},
             'total_amount': {'read_only': True},
         }
+
+    def validate_address(self, value):
+        request = self.context.get('request')
+
+        if value.user != request.user :
+            raise serializers.ValidationError("You cannot use another user's address.")
+
+        return value
         
 
+class CreateOrderSerializer(serializers.Serializer):
+    address_id = serializers.PrimaryKeyRelatedField(
+        queryset = Address.objects.all() ,
+        source = 'address'
+    )
+
+    def validate_address(self, value):
+            request = self.context.get('request')
+    
+            if value.user != request.user :
+                raise serializers.ValidationError("You cannot use another user's address.")
+
+            return value
