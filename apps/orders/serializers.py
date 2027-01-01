@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from apps.books.serializers import BookSerializer
 from apps.books.models import Book
-from .models import OrderItem , Order
+from .models import OrderItem , Order , OrderStatus
 from apps.accounts.serializers import AddressSerializer
 from apps.accounts.models import Address
 
@@ -74,3 +74,22 @@ class CreateOrderSerializer(serializers.Serializer):
                 raise serializers.ValidationError("You cannot use another user's address.")
 
             return value
+
+class OrderStatusUpdateSerializer(serializers.ModelSerializer):
+    class Meta :
+        model = Order
+        fields = ['status']
+
+    def validate_status(self , value):
+        allowed_transitions = {
+            OrderStatus.PENDING: [OrderStatus.CONFIRMED],
+            OrderStatus.CONFIRMED: [OrderStatus.SHIPPED],
+            OrderStatus.SHIPPED: [OrderStatus.DELIVERED],
+            OrderStatus.DELIVERED: [],
+            OrderStatus.CANCELLED: [],
+        }
+        current_status = self.instance.status
+
+        if value not in allowed_transitions[current_status]:
+            raise serializers.ValidationError(f"Cannot change status from {current_status} to {value}.")
+        return value

@@ -2,14 +2,14 @@ import uuid
 
 from django.db import transaction
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated , IsAdminUser
 from rest_framework.response import Response
 from rest_framework import status
 from decimal import Decimal
 from drf_spectacular.utils import extend_schema
 from rest_framework.generics import ListAPIView , RetrieveAPIView
 
-from .serializers import CreateOrderSerializer , OrderItemSerializer , OrderSerializer
+from .serializers import CreateOrderSerializer , OrderItemSerializer , OrderSerializer , OrderStatusUpdateSerializer
 from apps.cart.models import Cart, CartItem
 from .models import Order, OrderItem, OrderStatus
 from apps.books.models import Book
@@ -167,3 +167,23 @@ class OrderCancelAPIView(APIView):
             serializer.data,
             status=status.HTTP_200_OK
         )
+    
+class OrderStatusUpdateAPIView(APIView):
+    permission_classes = [IsAdminUser]
+
+    @extend_schema(
+        request=OrderStatusUpdateSerializer,
+        responses={200: OrderStatusUpdateSerializer}
+    )
+    def patch(self , request,pk):
+        try:
+            order = Order.objects.get(id=pk)
+        except Order.DoesNotExist:
+            return Response(
+                {"message": "Order does not exist"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        serializer = OrderStatusUpdateSerializer(order ,data = request.data , partial = True )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data , status=status.HTTP_200_OK)
