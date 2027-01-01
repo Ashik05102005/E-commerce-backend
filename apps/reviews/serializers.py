@@ -2,6 +2,7 @@ from rest_framework import serializers
 from apps.books.serializers import BookSerializer
 from apps.books.models import Book
 from .models import Review
+from django.db.models import Avg , Count
 
 class ReviewSerializer(serializers.ModelSerializer):
 
@@ -14,6 +15,8 @@ class ReviewSerializer(serializers.ModelSerializer):
     user = serializers.HiddenField(
         default = serializers.CurrentUserDefault()
     )
+
+    
     class Meta :
         model = Review
         fields = '__all__'
@@ -24,3 +27,24 @@ class ReviewSerializer(serializers.ModelSerializer):
             'is_verified' : {'read_only' : True},
             'is_active': {'read_only': True},
         }
+    def validate(self, attrs):
+        user = self.context['request'].user
+        book = attrs.get('book')
+
+        if self.instance :
+            book = attrs.get('book' , self.instance.book)
+
+        existing_review = Review.objects.filter(
+            user = user ,
+            book = book
+        )
+
+        if self.instance:
+            existing_review = existing_review.exclude(id = self.instance.id)
+
+        if existing_review.exists():
+            raise serializers.ValidationError(
+            "You have already reviewed this book."
+            )
+        
+        return attrs

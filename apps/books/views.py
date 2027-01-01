@@ -11,15 +11,32 @@ from rest_framework.permissions import AllowAny
 from .models import Book
 from .serializers import BookSerializer
 from common.permissions import IsAdminGroup
+from django.db.models import Avg, Count, Q
+
+def get_book_queryset():
+    return Book.objects.filter(
+        is_active=True
+    ).select_related(
+        'category'
+    ).annotate(
+        average_rating=Avg(
+            'reviews__rating',
+            filter=Q(reviews__is_active=True)
+        ),
+        total_reviews=Count(
+            'reviews',
+            filter=Q(reviews__is_active=True)
+        )
+    )
 
 
 class BookListAPIView(ListAPIView):
-    queryset = Book.objects.filter(is_active = True).select_related('category')
+    queryset = get_book_queryset()
     serializer_class = BookSerializer
     permission_classes = [AllowAny]
 
 class BookDetailAPIView(RetrieveAPIView):
-    queryset = Book.objects.filter(is_active = True).select_related('category')
+    queryset = get_book_queryset()
     serializer_class = BookSerializer
     permission_classes = [AllowAny]
 
@@ -38,4 +55,4 @@ class BookDeleteAPIView(DestroyAPIView):
 
     def perform_destroy(self, instance):
         instance.is_active = False
-        instance.save(updade_fields = ['is_active'])
+        instance.save(update_fields = ['is_active'])
