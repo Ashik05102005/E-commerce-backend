@@ -38,6 +38,13 @@ class Payment(models.Model):
         default=PaymentMethod.RAZORPAY
     )
 
+    razorpay_order_id = models.CharField(
+        max_length=100,
+        unique=True,
+        null=True,
+        blank=True
+    )
+
     transaction_id = models.CharField(
         max_length=100,
         unique=True,

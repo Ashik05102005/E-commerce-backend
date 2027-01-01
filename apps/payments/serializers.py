@@ -16,3 +16,6 @@ class PaymentSerializer(serializers.ModelSerializer):
             'amount': {'read_only': True},
             'status': {'read_only': True},
         }
+
+class CreatePaymentSerializer(serializers.Serializer):
+    order_id = serializers.UUIDField()
