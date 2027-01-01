@@ -26,6 +26,26 @@ def get_book_queryset():
         total_reviews=Count(
             'reviews',
             filter=Q(reviews__is_active=True)
+        ),
+        rating_5=Count(
+            'reviews',
+            filter=Q(reviews__is_active=True, reviews__rating=5)
+        ),
+        rating_4=Count(
+            'reviews',
+            filter=Q(reviews__is_active=True, reviews__rating=4)
+        ),
+        rating_3=Count(
+            'reviews',
+            filter=Q(reviews__is_active=True, reviews__rating=3)
+        ),
+        rating_2=Count(
+            'reviews',
+            filter=Q(reviews__is_active=True, reviews__rating=2)
+        ),
+        rating_1=Count(
+            'reviews',
+            filter=Q(reviews__is_active=True, reviews__rating=1)
         )
     )
 

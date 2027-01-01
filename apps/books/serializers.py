@@ -17,6 +17,7 @@ class BookSerializer(serializers.ModelSerializer):
     )
 
     total_reviews = serializers.IntegerField(read_only=True)
+    rating_distribution = serializers.SerializerMethodField()
     class Meta :
         model = Book
         fields = '__all__'
@@ -29,25 +30,14 @@ class BookSerializer(serializers.ModelSerializer):
                 }
 
     
-    def get_average_rating(self, obj):
-        res = obj.reviews.filter(is_active = True).aggregate(average = Avg('rating'))
-        return res['average'] or 0
-
-    def get_total_reviews(self, obj):
-        return obj.reviews.filter(is_active = True).count()
 
 
 
     def get_rating_distribution(self, obj):
-        reviews = obj.reviews.filter(is_active=True)
-
-        distribution = reviews.values('rating').annotate(
-            total=Count('id')
-        )
-
-        result = {str(i): 0 for i in range(1, 6)}
-
-        for item in distribution:
-            result[str(item['rating'])] = item['total']
-
-        return result
+        return {
+            "5": obj.rating_5,
+            "4": obj.rating_4,
+            "3": obj.rating_3,
+            "2": obj.rating_2,
+            "1": obj.rating_1,
+        }
