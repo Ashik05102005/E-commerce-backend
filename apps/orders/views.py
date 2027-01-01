@@ -8,6 +8,7 @@ from rest_framework import status
 from decimal import Decimal
 from drf_spectacular.utils import extend_schema
 from rest_framework.generics import ListAPIView , RetrieveAPIView
+from rest_framework.filters import SearchFilter 
 
 from .serializers import CreateOrderSerializer , OrderItemSerializer , OrderSerializer , OrderStatusUpdateSerializer
 from apps.cart.models import Cart, CartItem
@@ -110,6 +111,7 @@ class CheckoutAPIView(APIView):
 class OrderListAPIView(ListAPIView):
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
+    filter_backends = []
 
     def get_queryset(self):
         return Order.objects.filter(user = self.request.user)
@@ -117,6 +119,10 @@ class OrderListAPIView(ListAPIView):
 class OrderDetailAPIView(RetrieveAPIView):
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
+
+    filterset_fields = ['status']
+    search_fields = ['order_number']
+    ordering_fields = ['created_at' , 'total_amount']
 
     def get_queryset(self):
         return Order.objects.filter(
