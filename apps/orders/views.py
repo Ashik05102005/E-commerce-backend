@@ -22,88 +22,120 @@ class CheckoutAPIView(APIView):
         request=CreateOrderSerializer,
         responses={201: OrderSerializer}
     )
-    def post(self , request):
-        serializer = CreateOrderSerializer(
-            data = request.data ,
-            context = {'request' : request}
-        )
-        serializer.is_valid(raise_exception=True)
+    def post(self, request):
 
+        serializer = CreateOrderSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+
+        serializer.is_valid(raise_exception=True)
         address = serializer.validated_data['address']
 
-        cart = Cart.objects.filter(
-            user = request.user
-        ).first()
+        with transaction.atomic():
 
-        if not cart :
-            return Response(
-                {'message' : 'Your cart is empty.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        cart_items = cart.cart_items.select_related('book')
+            # 1. Lock the user's cart
+            cart = Cart.objects.select_for_update().filter(
+                user=request.user
+            ).first()
 
-        if not cart_items.exists():
-            return Response(
-                {'message' : 'Your cart is empty.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        subtotal = Decimal('0.00')
-
-        for item in cart_items:
-            if item.quantity > item.book.stock :
+            if not cart:
                 return Response(
-                    {
-                        'message': f'Insufficient stock for {item.book.title}'
-                    },
+                    {'message': 'Your cart is empty.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-            subtotal += item.book.price * item.quantity
 
-        order_number = f"INK-{uuid.uuid4().hex[:10].upper()}"
+            # 2. Get and lock cart items
+            cart_items = list(
+                cart.cart_items.select_for_update().all()
+            )
 
-        with transaction.atomic():
-            order = Order.objects.create(
-                    user=request.user,
-                    address=address,
-                    order_number=order_number,
-                    status=OrderStatus.PENDING,
-
-                    full_name=address.full_name,
-                    phone=address.phone,
-                    address_line=address.address_line,
-                    city=address.city,
-                    state=address.state,
-                    postal_code=address.postal_code,
-                    country=address.country,
-
-                    subtotal=subtotal,
-                    shipping_fee=Decimal('50.00'),
-                    discount=Decimal('0.00'),
-                    total_amount=subtotal + Decimal('50.00')
+            if not cart_items:
+                return Response(
+                    {'message': 'Your cart is empty.'},
+                    status=status.HTTP_400_BAD_REQUEST
                 )
 
+            # 3. Lock all relevant books
+            book_ids = [item.book_id for item in cart_items]
+
+            books = Book.objects.select_for_update().filter(
+                id__in=book_ids
+            ).order_by('id')
+
+            book_map = {book.id: book for book in books}
+
+            # 4. Check stock and calculate subtotal
+            subtotal = Decimal('0.00')
+
             for item in cart_items:
+
+                book = book_map.get(item.book_id)
+
+                if not book or item.quantity > book.stock:
+                    return Response(
+                        {
+                            'message': (
+                                f'Insufficient stock for '
+                                f'{book.title if book else "a book in your cart"}'
+                            )
+                        },
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                subtotal += book.price * item.quantity
+
+            # 5. Create the order
+            shipping_fee = Decimal('50.00')
+            discount = Decimal('0.00')
+
+            order = Order.objects.create(
+                user=request.user,
+                address=address,
+                order_number=f"INK-{uuid.uuid4().hex[:10].upper()}",
+                status=OrderStatus.PENDING,
+
+                full_name=address.full_name,
+                phone=address.phone,
+                address_line=address.address_line,
+                city=address.city,
+                state=address.state,
+                postal_code=address.postal_code,
+                country=address.country,
+
+                subtotal=subtotal,
+                shipping_fee=shipping_fee,
+                discount=discount,
+                total_amount=subtotal + shipping_fee - discount
+            )
+
+            # 6. Create order items and reduce stock
+            for item in cart_items:
+
+                book = book_map[item.book_id]
+
                 OrderItem.objects.create(
                     order=order,
-                    book=item.book,
-                    book_title=item.book.title,
-                    price_at_purchase=item.book.price,
+                    book=book,
+                    book_title=book.title,
+                    price_at_purchase=book.price,
                     quantity=item.quantity
                 )
 
-                item.book.stock -= item.quantity
-                item.book.save(update_fields = ['stock'])
-            
+                book.stock -= item.quantity
+                book.save(update_fields=['stock'])
+
+            # 7. Clear the cart
             cart.cart_items.all().delete()
 
+        # 8. Return the created order
         response_serializer = OrderSerializer(
-            order , context = {'request' : request}
+            order,
+            context={'request': request}
         )
 
         return Response(
-            response_serializer.data ,
+            response_serializer.data,
             status=status.HTTP_201_CREATED
         )
         
@@ -111,23 +143,22 @@ class CheckoutAPIView(APIView):
 class OrderListAPIView(ListAPIView):
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
-    filter_backends = []
-
-    def get_queryset(self):
-        return Order.objects.filter(user = self.request.user)
-
-class OrderDetailAPIView(RetrieveAPIView):
-    serializer_class = OrderSerializer
-    permission_classes = [IsAuthenticated]
-
     filterset_fields = ['status']
     search_fields = ['order_number']
     ordering_fields = ['created_at' , 'total_amount']
 
     def get_queryset(self):
+        return Order.objects.filter(user = self.request.user).select_related('address').prefetch_related('order_items__book__category')
+
+class OrderDetailAPIView(RetrieveAPIView):
+    serializer_class = OrderSerializer
+    permission_classes = [IsAuthenticated]
+
+
+    def get_queryset(self):
         return Order.objects.filter(
             user = self.request.user
-        )
+        ).select_related('address').prefetch_related('order_items__book__category')
 
 class OrderCancelAPIView(APIView):
     permission_classes = [IsAuthenticated]
@@ -181,15 +212,28 @@ class OrderStatusUpdateAPIView(APIView):
         request=OrderStatusUpdateSerializer,
         responses={200: OrderStatusUpdateSerializer}
     )
-    def patch(self , request,pk):
-        try:
-            order = Order.objects.get(id=pk)
-        except Order.DoesNotExist:
-            return Response(
-                {"message": "Order does not exist"},
-                status=status.HTTP_404_NOT_FOUND
+    def patch(self, request, pk):
+
+        with transaction.atomic():
+            try:
+                order = Order.objects.select_for_update().get(id=pk)
+
+            except Order.DoesNotExist:
+                return Response(
+                    {"message": "Order does not exist"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = OrderStatusUpdateSerializer(
+                order,
+                data=request.data,
+                partial=True
             )
-        serializer = OrderStatusUpdateSerializer(order ,data = request.data , partial = True )
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data , status=status.HTTP_200_OK)
+
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
