@@ -10,10 +10,25 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
+
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load environment variables from .env
+env_file = BASE_DIR / ".env"
+
+if env_file.exists():
+    with open(env_file) as file :
+        for line in file :
+            line = line.strip()
+
+            if line and not line.startswith("#") and "=" in line :
+                key , value = line.split("=" , 1)
+                os.environ.setdefault(key.strip() , value.strip())
+
 
 
 # Quick-start development settings - unsuitable for production
@@ -189,3 +204,6 @@ SPECTACULAR_SETTINGS = {
         'persistAuthorization': True,
     },
 }
+
+RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")

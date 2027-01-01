@@ -17,7 +17,6 @@ class BookSerializer(serializers.ModelSerializer):
     )
 
     total_reviews = serializers.IntegerField(read_only=True)
-    rating_distribution = serializers.SerializerMethodField()
     class Meta :
         model = Book
         fields = '__all__'
@@ -30,14 +29,3 @@ class BookSerializer(serializers.ModelSerializer):
                 }
 
     
-
-
-
-    def get_rating_distribution(self, obj):
-        return {
-            "5": obj.rating_5,
-            "4": obj.rating_4,
-            "3": obj.rating_3,
-            "2": obj.rating_2,
-            "1": obj.rating_1,
-        }
