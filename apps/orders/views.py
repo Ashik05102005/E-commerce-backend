@@ -14,6 +14,7 @@ from .serializers import CreateOrderSerializer , OrderItemSerializer , OrderSeri
 from apps.cart.models import Cart, CartItem
 from .models import Order, OrderItem, OrderStatus
 from apps.books.models import Book
+from apps.payments.models import Payment , PaymentStatus
 
 class CheckoutAPIView(APIView):
     permission_classes = [IsAuthenticated]
@@ -237,3 +238,71 @@ class OrderStatusUpdateAPIView(APIView):
             serializer.data,
             status=status.HTTP_200_OK
         )
+
+class CancelOrderAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self , request , order_id):
+
+        with transaction.atomic() :
+            # Find and lock the user's order
+            order = Order.objects.select_for_update().filter(
+                id = order_id ,
+                user = request.user
+            ).first()
+
+            if not order :
+                return Response(
+                    {'message' : 'Order not found'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            # Check whether the order can be cancelled
+            if order.status != OrderStatus.PENDING:
+                return Response(
+                    {'message': 'This order cannot be cancelled.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Prevent cancellation of a paid order
+            if Payment.objects.filter(order=order,status=PaymentStatus.SUCCESS).exists():
+                return Response(
+                    {'message': 'Paid orders cannot be cancelled using this API.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # get order items 
+            order_items = list(OrderItem.objects.filter(order = order))
+
+            # Lock the related books 
+            book_ids = [item.book_id for item in order_items]
+
+            books = Book.objects.select_for_update().filter(
+                id__in = book_ids).order_by('id')
+
+            book_map = {book.id : book for book in books}
+
+            # restore books 
+            for item in order_items :
+                book = book_map.get(item.book_id)
+
+                if book:
+                    book.stock += item.quantity
+
+                    book.save(update_fields=['stock'])
+
+            # update order status 
+            order.status = OrderStatus.CANCELLED
+
+            order.save(update_fields=['status', 'updated_at'])
+
+            return Response(
+            {
+                'message': 'Order cancelled successfully. Stock restored.',
+               'order_number': order.order_number,
+                'status': order.status
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+            
