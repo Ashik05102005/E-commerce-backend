@@ -9,8 +9,9 @@ from rest_framework import status
 from rest_framework.generics import GenericAPIView 
 from rest_framework.mixins import( ListModelMixin , CreateModelMixin ,
                                   UpdateModelMixin , RetrieveModelMixin , DestroyModelMixin)
-from .serializers import AddressSerializer
+from .serializers import AddressSerializer , CurrentUserSerializer
 from .models import Address
+from rest_framework.views import APIView
 
 
 
@@ -70,3 +71,11 @@ class AddressDetailAPI(GenericAPIView , UpdateModelMixin , RetrieveModelMixin , 
         return Address.objects.filter(
             user = self.request.user
         )
+
+class CurrentUserAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self , request) : 
+        serializer = CurrentUserSerializer(request.user)
+        
+        return Response(serializer.data)

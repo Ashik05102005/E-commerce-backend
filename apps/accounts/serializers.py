@@ -6,6 +6,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 
+
 User = get_user_model()
 
 class UserSerializer(serializers.ModelSerializer):
@@ -65,4 +66,22 @@ class LogoutSerializer(serializers.Serializer):
     
     def save(self, **kwargs):
         self.token.blacklist()
+
+class CurrentUserSerializer(serializers.ModelSerializer):
+
+    groups = serializers.SlugRelatedField(
+        many=True,
+        read_only=True,
+        slug_field='name'
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            'id',
+            'email',
+            'first_name',
+            'last_name',
+            'groups',
+        ]
         
