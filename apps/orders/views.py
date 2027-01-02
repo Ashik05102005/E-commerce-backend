@@ -162,47 +162,84 @@ class OrderDetailAPIView(RetrieveAPIView):
         ).select_related('address').prefetch_related('order_items__book__category')
 
 class OrderCancelAPIView(APIView):
+
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk):
+
         with transaction.atomic():
-            try:
-                order = Order.objects.select_for_update().get(
-                    id=pk,
-                    user=request.user
-                )
-            except Order.DoesNotExist:
+
+            # 1. Find and lock the user's order
+            order = Order.objects.select_for_update().filter(
+                id=pk,
+                user=request.user
+            ).first()
+
+            if not order:
                 return Response(
                     {"message": "Order does not exist."},
                     status=status.HTTP_404_NOT_FOUND
                 )
 
-            if order.status not in [
-                OrderStatus.PENDING,
-                OrderStatus.CONFIRMED
-            ]:
+            # 2. Check order status
+            if order.status != OrderStatus.PENDING:
                 return Response(
-                    {"message": "Cancellation is not possible."},
+                    {"message": "This order cannot be cancelled."},
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-            for item in order.order_items.select_related('book'):
-                book = Book.objects.select_for_update().get(
-                    id=item.book_id
+            # 3. Prevent cancellation of paid orders
+            if Payment.objects.filter(
+                order=order,
+                status=PaymentStatus.SUCCESS
+            ).exists():
+
+                return Response(
+                    {"message": "Paid orders cannot be cancelled."},
+                    status=status.HTTP_400_BAD_REQUEST
                 )
-                book.stock += item.quantity
-                book.save(update_fields=['stock'])
 
+            # 4. Get order items
+            order_items = list(
+                order.order_items.all()
+            )
+
+            # 5. Lock related books
+            book_ids = [item.book_id for item in order_items]
+
+            books = Book.objects.select_for_update().filter(
+                id__in=book_ids
+            ).order_by('id')
+
+            book_map = {
+                book.id: book for book in books
+            }
+
+            # 6. Restore stock
+            for item in order_items:
+
+                book = book_map.get(item.book_id)
+
+                if book:
+                    book.stock += item.quantity
+
+                    book.save(
+                        update_fields=['stock']
+                    )
+
+            # 7. Update order status
             order.status = OrderStatus.CANCELLED
-            order.save(update_fields=['status'])
 
-        serializer = OrderSerializer(
-            order,
-            context={'request': request}
-        )
+            order.save(
+                update_fields=['status', 'updated_at']
+            )
 
         return Response(
-            serializer.data,
+            {
+                "message": "Order cancelled successfully. Stock restored.",
+                "order_number": order.order_number,
+                "status": order.status
+            },
             status=status.HTTP_200_OK
         )
     
@@ -236,71 +273,6 @@ class OrderStatusUpdateAPIView(APIView):
 
         return Response(
             serializer.data,
-            status=status.HTTP_200_OK
-        )
-
-class CancelOrderAPIView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self , request , order_id):
-
-        with transaction.atomic() :
-            # Find and lock the user's order
-            order = Order.objects.select_for_update().filter(
-                id = order_id ,
-                user = request.user
-            ).first()
-
-            if not order :
-                return Response(
-                    {'message' : 'Order not found'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-            # Check whether the order can be cancelled
-            if order.status != OrderStatus.PENDING:
-                return Response(
-                    {'message': 'This order cannot be cancelled.'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-            # Prevent cancellation of a paid order
-            if Payment.objects.filter(order=order,status=PaymentStatus.SUCCESS).exists():
-                return Response(
-                    {'message': 'Paid orders cannot be cancelled using this API.'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-            # get order items 
-            order_items = list(OrderItem.objects.filter(order = order))
-
-            # Lock the related books 
-            book_ids = [item.book_id for item in order_items]
-
-            books = Book.objects.select_for_update().filter(
-                id__in = book_ids).order_by('id')
-
-            book_map = {book.id : book for book in books}
-
-            # restore books 
-            for item in order_items :
-                book = book_map.get(item.book_id)
-
-                if book:
-                    book.stock += item.quantity
-
-                    book.save(update_fields=['stock'])
-
-            # update order status 
-            order.status = OrderStatus.CANCELLED
-
-            order.save(update_fields=['status', 'updated_at'])
-
-            return Response(
-            {
-                'message': 'Order cancelled successfully. Stock restored.',
-               'order_number': order.order_number,
-                'status': order.status
-            },
             status=status.HTTP_200_OK
         )
 
