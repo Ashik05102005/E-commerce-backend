@@ -1,17 +1,17 @@
 from rest_framework import serializers
 from apps.books.serializers import BookSerializer
-from apps.books.models import Book
+# from apps.books.models import Book
 from .models import OrderItem , Order , OrderStatus
 from apps.accounts.serializers import AddressSerializer
 from apps.accounts.models import Address
 
 class OrderItemSerializer(serializers.ModelSerializer):
     book = BookSerializer(read_only = True)
-    book_id = serializers.PrimaryKeyRelatedField(
-        queryset = Book.objects.filter(is_active = True),
-        source = 'book' , 
-        write_only = True
-    )
+    # book_id = serializers.PrimaryKeyRelatedField(
+    #     queryset = Book.objects.filter(is_active = True),
+    #     source = 'book' , 
+    #     write_only = True
+    # )
 
     class Meta : 
         model = OrderItem
@@ -27,14 +27,14 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many = True , read_only = True , source = 'order_items')
     address = AddressSerializer(read_only = True)
-    address_id = serializers.PrimaryKeyRelatedField(
-        queryset=Address.objects.all(),
-        source='address',
-        write_only=True
-    )
-    user = serializers.HiddenField(
-        default = serializers.CurrentUserDefault()
-    )
+    # address_id = serializers.PrimaryKeyRelatedField(
+    #     queryset=Address.objects.all(),
+    #     source='address',
+    #     write_only=True
+    # )
+    # user = serializers.HiddenField(
+    #     default = serializers.CurrentUserDefault()
+    # )
 
     class Meta :
         model = Order 
@@ -52,13 +52,13 @@ class OrderSerializer(serializers.ModelSerializer):
             'total_amount': {'read_only': True},
         }
 
-    def validate_address(self, value):
-        request = self.context.get('request')
+    # def validate_address(self, value):
+    #     request = self.context.get('request')
 
-        if value.user != request.user :
-            raise serializers.ValidationError("You cannot use another user's address.")
+    #     if value.user != request.user :
+    #         raise serializers.ValidationError("You cannot use another user's address.")
 
-        return value
+    #     return value
         
 
 class CreateOrderSerializer(serializers.Serializer):
@@ -89,7 +89,8 @@ class OrderStatusUpdateSerializer(serializers.ModelSerializer):
             OrderStatus.CANCELLED: [],
         }
         current_status = self.instance.status
+        allowed = allowed_transitions.get(current_status, [])
 
-        if value not in allowed_transitions[current_status]:
+        if value not in allowed:
             raise serializers.ValidationError(f"Cannot change status from {current_status} to {value}.")
         return value
